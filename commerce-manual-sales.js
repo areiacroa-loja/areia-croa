@@ -34,6 +34,7 @@
   requestId=crypto.randomUUID();saving=false;
   if(el('v-canal'))el('v-canal').value='WhatsApp';
   if(el('fee-new-mode')){el('fee-new-mode').value='reported';el('fee-new-mode').disabled=true;}
+  if(el('fee-new-gateway'))el('fee-new-gateway').disabled=false;
   if(el('fee-new-yampi')){el('fee-new-yampi').value='no';el('fee-new-yampi').parentElement.hidden=true;}
   for(const option of el('fee-new-method')?.options||[]){if(option.value==='pix')option.textContent='Pix';if(option.value==='credit_card')option.textContent='Cartão';}
   el('commerce-payment-provider').addEventListener('change',()=>{if(el('commerce-payment-provider').value==='pix_direto')el('fee-new-method').value='pix';atualizarPreviewV9();});
