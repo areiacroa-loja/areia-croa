@@ -48,7 +48,7 @@ Deno.serve(async req=>{
   if(orderID(event.payload?.data?.id)!==id)throw Error('event_order_id_mismatch');
   const checked=await verifiedOrder(id),panelTotal=centsFromPanel(event.payload?.data?.total);
   const verification={...checked,panel_total_cents:panelTotal,amount_matches:checked.total_paid_cents===panelTotal,paid:checked.status==='aprovado'&&checked.total_paid_cents>0};
-  const recorded=await db.from('commerce_events').update({api_verification:verification,verified_at:new Date().toISOString()}).eq('provider','appmax').eq('event_id',body.event_id);
+  const recorded=await db.from('commerce_events').update({api_verification:verification,verified_at:new Date().toISOString(),verification_error:null}).eq('provider','appmax').eq('event_id',body.event_id);
   if(recorded.error)throw Error('verification_not_saved');
   return reply({ok:true,...verification,financial_records_changed:false,inventory_changed:false});
  }catch(error){
