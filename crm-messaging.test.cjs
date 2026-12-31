@@ -70,13 +70,13 @@ test('signature reconciliation only trusts the fixed active endpoint belonging t
   if(good){assert.match(await c.signingSecret(),/^whsec_/);await c.signingSecret();assert.equal(calls,1);}else await assert.rejects(c.signingSecret());
  }
 });
-function senderHarness({uncertain=false,approved=true,media=false}={}){
+function senderHarness({uncertain=false,approved=true,media=false,aal='aal2',claimsError=null,claimUser='owner'}={}){
  const campaign={id:'11111111-1111-4111-8111-111111111111',owner_id:'owner',segment:'all',template_name:'novidades',language:'pt_BR',template_body:'Olá {{1}}, novidades na loja!'};
  if(media)campaign.image_url='https://erp.example.test/storage/v1/object/public/crm-campaign-media/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.png';
  const message={id:'22222222-2222-4222-8222-222222222222',campaign_id:campaign.id,phone:'+5511999999999',name:'Ana Silva',source_kind:'client',source_id:'1',status:'pending'};
  const tables={crm_wa_campaigns:[campaign],crm_wa_messages:[message],crm_wa_preferences:[{phone:message.phone,status:'granted'}],clientes:[{id:1,nome:'Ana Silva',telefone:'11999999999',created_at:'2026-01-01'}],carrinhos_abandonados:[],pedidos:[]};
  const sent=[];let handler;
- const db={auth:{getUser:async token=>({data:{user:token==='valid-user'?{id:'owner'}:null},error:null})},from(table){
+ const db={auth:{getUser:async token=>({data:{user:token==='valid-user'?{id:'owner'}:null},error:null}),getClaims:async()=>({data:{claims:{sub:claimUser,aal}},error:claimsError})},from(table){
   let mode='select',patch,filters=[],single=false,max=Infinity,head=false;
   const q={select(_cols,options){head=!!options?.head;return q},eq(k,v){filters.push(r=>r[k]===v);return q},in(k,vs){filters.push(r=>vs.includes(r[k]));return q},gte(k,v){filters.push(r=>r[k]>=v);return q},lt(k,v){filters.push(r=>r[k]<v);return q},order(){return q},range(){return q},limit(v){max=v;return q},maybeSingle(){single=true;return q},update(v){mode='update';patch=v;return q},then(resolve,reject){try{const rows=tables[table].filter(r=>filters.every(f=>f(r))).slice(0,max);if(mode==='update')rows.forEach(r=>Object.assign(r,patch));return Promise.resolve({data:head?null:single?rows[0]||null:structuredClone(rows),error:null,count:rows.length}).then(resolve,reject);}catch(e){return Promise.reject(e).then(resolve,reject);}}};return q;
  },rpc:async(_name,{p_id})=>{const m=tables.crm_wa_messages.find(m=>m.id===p_id);if(m.status!=='pending')return {data:false};m.status='sending';m.attempt_at=new Date().toISOString();return {data:true};}};
@@ -105,12 +105,20 @@ test('an uncertain provider response is recorded for review and is never automat
 
 test('CRM preflight supports both store domains and rejects unrelated origins',async()=>{
  const h=senderHarness();
- for(const origin of ['https://areia-croa.vercel.app','https://financeiro.areiacroa.com.br']){
+ for(const origin of ['https://areia-croa.vercel.app','https://areia-croa-8696.vercel.app','https://expand-ad.com.br','https://www.expand-ad.com.br']){
   const r=await h.request(new Request('https://erp.example.test/functions/v1/crm-whatsapp',{method:'OPTIONS',headers:{Origin:origin}}));
   assert.equal(r.status,204);assert.equal(r.headers.get('Access-Control-Allow-Origin'),origin);
  }
- const r=await h.request(new Request('https://erp.example.test/functions/v1/crm-whatsapp',{method:'OPTIONS',headers:{Origin:'https://foreign.example'}}));
- assert.equal(r.status,403);assert.equal(r.headers.get('Access-Control-Allow-Origin'),null);
+ for(const origin of ['https://foreign.example','https://financeiro.areiacroa.com.br']){
+  const r=await h.request(new Request('https://erp.example.test/functions/v1/crm-whatsapp',{method:'OPTIONS',headers:{Origin:origin}}));
+  assert.equal(r.status,403);assert.equal(r.headers.get('Access-Control-Allow-Origin'),null);
+ }
+});
+
+test('CRM blocks first-factor sessions and invalid or mismatched verified claims before sending',async()=>{
+ for(const options of [{aal:'aal1'},{aal:undefined,claimsError:Error('invalid signature')},{claimUser:'another-user'}]){
+  const h=senderHarness(options);assert.equal((await h.invoke()).status,403);assert.equal(h.sent.length,0);assert.equal(h.message.status,'pending');
+ }
 });
 
 test('image campaigns send the saved photo in the official header with the personalized body',async()=>{

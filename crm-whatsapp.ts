@@ -81,7 +81,7 @@ function imageBytes(base64:any,mime:any){
 const WEBHOOK_SECRET=(Deno.env.get('YCLOUD_WEBHOOK_SECRET')||'').trim();
 const WEBHOOK_ID=Deno.env.get('YCLOUD_WEBHOOK_ID')||'6af79e06a9e8a64e618a7918';
 let webhookCache:{secret:string,time:number}|null=null;
-const ORIGINS=new Set(['https://areia-croa.vercel.app','https://financeiro.areiacroa.com.br']);
+const ORIGINS=new Set(['https://areia-croa.vercel.app','https://areia-croa-8696.vercel.app','https://expand-ad.com.br','https://www.expand-ad.com.br']);
 function corsFor(origin:string){return {...(ORIGINS.has(origin)?{'Access-Control-Allow-Origin':origin}:{}),'Access-Control-Allow-Headers':'authorization,apikey,content-type,x-client-info','Access-Control-Allow-Methods':'POST,OPTIONS','Vary':'Origin'};}
 function result(data:any,status=200,origin=''){return new Response(JSON.stringify(data),{status,headers:{...corsFor(origin),'Content-Type':'application/json'}});}
 function checked(r:any){if(r.error)throw Error('Não foi possível salvar ou consultar o CRM.');return r.data;}
@@ -164,6 +164,8 @@ Deno.serve(async req=>{
   }
   const token=(req.headers.get('Authorization')||'').replace(/^Bearer\s+/i,'');
   const {data:{user},error}=await db.auth.getUser(token);if(error||!user)return reply({error:'Entre no ERP para continuar.'},401);
+  const verifiedClaims=await db.auth.getClaims(token);
+  if(verifiedClaims.error||verifiedClaims.data?.claims?.sub!==user.id||verifiedClaims.data?.claims?.aal!=='aal2')return reply({error:'Confirme o código do autenticador para continuar.'},403);
   const b=await req.json();
   if(b.action==='status'){
    const [ts,phones,webhookReady]=await Promise.all([templates(),yc('/whatsapp/phoneNumbers?limit=100'),signingSecret().then(()=>true).catch(()=>false)]);

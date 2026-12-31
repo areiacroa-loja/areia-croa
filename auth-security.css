@@ -1,0 +1,12 @@
+#mfa-panel [hidden], #login-password-fields[hidden], #mfa-panel[hidden]{display:none!important}
+#mfa-panel{text-align:left;margin-top:16px}
+#mfa-panel h3{margin:0 0 12px;color:inherit}
+#mfa-panel p{font-size:13px;line-height:1.6}
+#mfa-panel .btn{width:100%;justify-content:center;margin-top:10px;min-height:44px}
+#mfa-panel .field{margin-top:14px}
+#mfa-qr{display:block;width:210px;height:210px;max-width:100%;margin:16px auto;background:white;border:10px solid white;border-radius:10px}
+#mfa-panel summary{font-size:12px;cursor:pointer;margin:12px 0}
+#mfa-secret{display:block;overflow-wrap:anywhere;user-select:all;background:#fff;color:#111;padding:12px;border-radius:8px;font-size:12px}
+#mfa-code{font-size:24px;letter-spacing:.3em;text-align:center;min-height:48px}
+#mfa-panel select{width:100%;padding:10px;border-radius:8px}
+#mfa-message{min-height:42px}
